@@ -8,6 +8,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - run: dotnet run --project VPSAssistant/VPSAssistant.Tests/VPSAssistant.Tests.csproj -c Release
       - run: dotnet publish VPSAssistant/VPSAssistant.App/VPSAssistant.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
       - uses: actions/upload-artifact@v4
         with:

@@ -3,7 +3,45 @@ using VPSAssistant.Core;
 namespace VPSAssistant.App;
 public partial class MainWindow : Window
 {
-    public MainWindow() { InitializeComponent(); }
+    private CancellationTokenSource? serverCancellation;
+    public MainWindow()
+    {
+        InitializeComponent();
+        ServerKey.Text = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh", "vps_assistant_ed25519");
+    }
+    private void SelectKey_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Выберите закрытый SSH-ключ", CheckFileExists = true };
+        if (dialog.ShowDialog() == true) ServerKey.Text = dialog.FileName;
+    }
+    private void CancelServer_Click(object sender, RoutedEventArgs e) => serverCancellation?.Cancel();
+    private async void CheckServer_Click(object sender, RoutedEventArgs e)
+    {
+        if (!int.TryParse(ServerPort.Text, out int port)) { MessageBox.Show("Введите числовой SSH-порт."); return; }
+        var endpoint = new SshEndpoint(ServerAddress.Text.Trim(), port, ServerUser.Text.Trim(), ServerKey.Text.Trim());
+        CheckServer.IsEnabled = false;
+        CancelServer.IsEnabled = true;
+        ServerOutput.Clear();
+        ServerStatus.Text = "Проверяется…";
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        serverCancellation = cancellation;
+        try
+        {
+            var candidate = await SshManager.ScanAsync(endpoint, cancellation.Token);
+            if (!SshManager.IsPinned(candidate))
+            {
+                var answer = MessageBox.Show($"Сервер {endpoint.Address}:{endpoint.Port} предъявил ключ Ed25519:\n\n{candidate.Fingerprint}\n\nСравните отпечаток с данными провайдера по независимому каналу. Совпадает?", "Подтверждение ключа сервера", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                cancellation.Token.ThrowIfCancellationRequested();
+                if (answer != MessageBoxResult.Yes) { ServerStatus.Text = "Ключ не подтверждён; подключение отменено."; return; }
+                SshManager.Pin(candidate);
+            }
+            ServerOutput.Text = await SshManager.CheckServerAsync(endpoint, candidate, cancellation.Token);
+            ServerStatus.Text = $"Проверено: {DateTime.Now:yyyy-MM-dd HH:mm:ss}. Данные на этот момент; автоматического мониторинга пока нет.";
+        }
+        catch (OperationCanceledException) { ServerStatus.Text = "Проверка отменена или истекло время ожидания."; }
+        catch (Exception ex) { ServerStatus.Text = "Ошибка проверки: " + ex.Message; }
+        finally { serverCancellation = null; CheckServer.IsEnabled = true; CancelServer.IsEnabled = false; }
+    }
     private async void Check_Click(object sender, RoutedEventArgs e)
     {
         try { Diagnostics.Text = await Task.Run(ComputerDiagnostics.Check); }
