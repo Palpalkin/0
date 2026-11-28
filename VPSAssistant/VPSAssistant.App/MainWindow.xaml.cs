@@ -79,6 +79,28 @@ public partial class MainWindow : Window
         catch (Exception ex) { ServerStatus.Text = "Ошибка проверки: " + ex.Message; }
         finally { serverCancellation = null; CheckServer.IsEnabled = true; CancelServer.IsEnabled = false; ServerAddress.IsEnabled = ServerPort.IsEnabled = ServerUser.IsEnabled = ServerKey.IsEnabled = true; }
     }
+    private void FindClaude_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var path = ClaudeLocator.Find();
+            ClaudeStatus.Text = path is null ? "Claude Desktop не найден в известных папках." :
+                $"Найден: {path}\nВерсия: {System.Diagnostics.FileVersionInfo.GetVersionInfo(path).FileVersion ?? "неизвестна"}";
+        }
+        catch (Exception ex) { ClaudeStatus.Text = "Ошибка обнаружения: " + ex.Message; }
+    }
+    private void LaunchClaude_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var path = ClaudeLocator.Find();
+            if (path is null) { ClaudeStatus.Text = "Claude Desktop не найден в известных папках."; return; }
+            _ = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true })
+                ?? throw new InvalidOperationException("ОС не подтвердила запуск приложения.");
+            ClaudeStatus.Text = "Обычный запуск выполнен. VPN и маршрут не проверялись.";
+        }
+        catch (Exception ex) { ClaudeStatus.Text = "Ошибка запуска: " + ex.Message; }
+    }
     private async void Check_Click(object sender, RoutedEventArgs e)
     {
         try { Diagnostics.Text = await Task.Run(ComputerDiagnostics.Check); }

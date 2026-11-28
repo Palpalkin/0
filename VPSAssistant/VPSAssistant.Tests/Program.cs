@@ -44,3 +44,24 @@ try
 }
 finally { Directory.Delete(tempDir, true); }
 Console.WriteLine("Server profile tests passed.");
+
+// Test the trust decision in an isolated random endpoint; never alter an existing pin.
+int testPort;
+string pinPath;
+do
+{
+    testPort = RandomNumberGenerator.GetInt32(1024, 65536);
+    pinPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VPSAssistant", "hostkeys", $"192.0.2.251_{testPort}.known_hosts");
+} while (File.Exists(pinPath));
+var pinned = SshManager.ParseHostKey("192.0.2.251", testPort, output);
+try
+{
+    Assert(!SshManager.IsPinned(pinned), "Unexpected existing pin");
+    SshManager.Pin(pinned);
+    Assert(SshManager.IsPinned(pinned), "Pin not persisted");
+    blob[^1] ^= 1;
+    var changed = SshManager.ParseHostKey("192.0.2.251", testPort, "host ssh-ed25519 " + Convert.ToBase64String(blob));
+    Throws(() => SshManager.IsPinned(changed));
+}
+finally { if (File.Exists(pinPath)) File.Delete(pinPath); }
+Console.WriteLine("Host key pinning tests passed.");
