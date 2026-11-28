@@ -24,3 +24,23 @@ Throws(() => new SshEndpoint("-oProxyCommand=bad", 22, "ubuntu", "/missing").Val
 Throws(() => new SshEndpoint("192.0.2.1", 0, "ubuntu", "/missing").Validate());
 Throws(() => new SshEndpoint("192.0.2.1", 22, "-bad", "/missing").Validate());
 Console.WriteLine("SSH key parsing and input validation tests passed.");
+
+string tempDir = Path.Combine(Path.GetTempPath(), "vps-assistant-tests-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(tempDir);
+try
+{
+    string keyFile = Path.Combine(tempDir, "key");
+    await File.WriteAllTextAsync(keyFile, "PRIVATE KEY CONTENT MUST NOT APPEAR IN PROFILE");
+    string profilePath = Path.Combine(tempDir, "profile.json");
+    var store = new ServerProfileStore(profilePath);
+    Assert(await store.LoadAsync() is null, "Missing profile");
+    var profile = new ServerProfile("192.0.2.1", 22, "ubuntu", keyFile);
+    await store.SaveAsync(profile);
+    Assert(await store.LoadAsync() == profile, "Profile roundtrip");
+    Assert(!(await File.ReadAllTextAsync(profilePath)).Contains("PRIVATE KEY CONTENT"), "Private key contents leaked");
+    await File.WriteAllTextAsync(profilePath, new string('x', 20000));
+    try { await store.LoadAsync(); throw new Exception("Oversized profile accepted"); }
+    catch (InvalidDataException) { }
+}
+finally { Directory.Delete(tempDir, true); }
+Console.WriteLine("Server profile tests passed.");

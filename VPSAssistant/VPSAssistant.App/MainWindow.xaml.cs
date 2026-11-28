@@ -4,13 +4,49 @@ namespace VPSAssistant.App;
 public partial class MainWindow : Window
 {
     private CancellationTokenSource? serverCancellation;
+    private readonly ServerProfileStore profileStore = ServerProfileStore.Default();
     public MainWindow()
     {
         InitializeComponent();
         ServerKey.Text = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh", "vps_assistant_ed25519");
+        Loaded += LoadProfile;
+        ServerAddress.TextChanged += ProfileChanged;
+        ServerPort.TextChanged += ProfileChanged;
+        ServerUser.TextChanged += ProfileChanged;
+        ServerKey.TextChanged += ProfileChanged;
+    }
+    private void ProfileChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        ServerOutput.Clear();
+        ServerStatus.Text = "Параметры изменены; требуется новая проверка.";
+    }
+    private async void LoadProfile(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var profile = await profileStore.LoadAsync();
+            if (profile is null) return;
+            ServerAddress.Text = profile.Address;
+            ServerPort.Text = profile.Port.ToString();
+            ServerUser.Text = profile.User;
+            ServerKey.Text = profile.KeyPath;
+            ServerStatus.Text = "Сохранённый профиль загружен. Сервер ещё не проверен.";
+        }
+        catch (Exception ex) { ServerStatus.Text = "Не удалось загрузить профиль: " + ex.Message; }
+    }
+    private async void SaveProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (!int.TryParse(ServerPort.Text, out var port)) { MessageBox.Show("Введите числовой SSH-порт."); return; }
+        try
+        {
+            await profileStore.SaveAsync(new ServerProfile(ServerAddress.Text.Trim(), port, ServerUser.Text.Trim(), ServerKey.Text.Trim()));
+            MessageBox.Show("Профиль сохранён локально. Закрытый ключ и пароли не копировались.");
+        }
+        catch (Exception ex) { MessageBox.Show("Не удалось сохранить профиль: " + ex.Message); }
     }
     private void SelectKey_Click(object sender, RoutedEventArgs e)
     {
+        if (serverCancellation is not null) return;
         var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Выберите закрытый SSH-ключ", CheckFileExists = true };
         if (dialog.ShowDialog() == true) ServerKey.Text = dialog.FileName;
     }
@@ -20,6 +56,7 @@ public partial class MainWindow : Window
         if (!int.TryParse(ServerPort.Text, out int port)) { MessageBox.Show("Введите числовой SSH-порт."); return; }
         var endpoint = new SshEndpoint(ServerAddress.Text.Trim(), port, ServerUser.Text.Trim(), ServerKey.Text.Trim());
         CheckServer.IsEnabled = false;
+        ServerAddress.IsEnabled = ServerPort.IsEnabled = ServerUser.IsEnabled = ServerKey.IsEnabled = false;
         CancelServer.IsEnabled = true;
         ServerOutput.Clear();
         ServerStatus.Text = "Проверяется…";
@@ -40,7 +77,7 @@ public partial class MainWindow : Window
         }
         catch (OperationCanceledException) { ServerStatus.Text = "Проверка отменена или истекло время ожидания."; }
         catch (Exception ex) { ServerStatus.Text = "Ошибка проверки: " + ex.Message; }
-        finally { serverCancellation = null; CheckServer.IsEnabled = true; CancelServer.IsEnabled = false; }
+        finally { serverCancellation = null; CheckServer.IsEnabled = true; CancelServer.IsEnabled = false; ServerAddress.IsEnabled = ServerPort.IsEnabled = ServerUser.IsEnabled = ServerKey.IsEnabled = true; }
     }
     private async void Check_Click(object sender, RoutedEventArgs e)
     {

@@ -11,7 +11,7 @@
  <TextBlock Text="SSH-порт"/><TextBox x:Name="ServerPort" Text="22" Margin="0,3,0,8"/>
  <TextBlock Text="Имя пользователя Linux"/><TextBox x:Name="ServerUser" Text="ubuntu" Margin="0,3,0,8"/>
  <TextBlock Text="Путь к закрытому SSH-ключу (ключ не показывается и не передаётся)"/><DockPanel><Button DockPanel.Dock="Right" Content="Выбрать" Click="SelectKey_Click"/><TextBox x:Name="ServerKey" VerticalContentAlignment="Center"/></DockPanel>
- <StackPanel Orientation="Horizontal"><Button x:Name="CheckServer" Content="Проверить сервер" Click="CheckServer_Click"/><Button x:Name="CancelServer" Content="Отмена" IsEnabled="False" Click="CancelServer_Click"/></StackPanel>
+ <StackPanel Orientation="Horizontal"><Button Content="Сохранить профиль" Click="SaveProfile_Click"/><Button x:Name="CheckServer" Content="Проверить сервер" Click="CheckServer_Click"/><Button x:Name="CancelServer" Content="Отмена" IsEnabled="False" Click="CancelServer_Click"/></StackPanel>
  <TextBlock x:Name="ServerStatus" Text="Проверка ещё не выполнялась." Margin="0,5"/>
  <TextBox x:Name="ServerOutput" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="180" VerticalScrollBarVisibility="Auto"/>
  </StackPanel></ScrollViewer></TabItem>
